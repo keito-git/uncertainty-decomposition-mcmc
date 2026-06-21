@@ -1,0 +1,48 @@
+# =====================================================================
+# MCMC x Emotion Classification — minimum reproducibility pin set
+# Released alongside the paper "Uncertainty Decomposition via Cyclical SG-MCMC and Soft-label Learning for Subjective NLP" (arXiv:2605.24773).
+# =====================================================================
+#
+# These are the versions verified on the laptop environment used for
+# CPU dry-runs (macOS / Python 3.11). The GPU host (single NVIDIA
+# H100 NVL or comparable Ampere/Hopper accelerator) mirrors these
+# pins exactly except for ``torch`` and its CUDA-matched wheel,
+# which must be installed separately against the runtime CUDA
+# version. The exact torch wheel and CUDA toolkit used to produce
+# the released numbers are recorded in ``env_manifest.json``.
+#
+# Policy: pin exact versions (``==``) for every package touched by
+# the training + evaluation path. Looser ranges invite silent
+# regressions, and we want ``pip install -r requirements.txt`` to
+# either succeed deterministically or fail loudly.
+#
+# NOT pinned here (installed separately):
+#   - ``torch`` + ``torchvision`` + ``torchaudio``: CUDA / CPU build
+#     differs between laptop and GPU host. The exact version used
+#     to produce released numbers lives in ``env_manifest.json``.
+#   - ``nvidia-*`` runtime libs: provided by the host toolkit.
+
+# Deep-learning stack (non-torch portion)
+transformers==4.52.4
+tokenizers==0.21.1
+safetensors==0.5.3
+huggingface-hub==0.33.0
+datasets==2.19.0
+
+# Data + numerical core
+numpy==1.26.4
+pandas==2.3.3
+pyarrow==14.0.1
+pyarrow-hotfix==0.6
+scikit-learn==1.7.2
+scipy==1.13.1
+
+# Plotting (paper figures)
+matplotlib==3.8.4
+seaborn==0.13.2
+
+# Config + serialization
+PyYAML==6.0
+
+# Test + dev
+pytest==9.0.3

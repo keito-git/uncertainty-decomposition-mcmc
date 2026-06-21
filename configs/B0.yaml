@@ -1,0 +1,71 @@
+# B0 baseline (hard label) - D3 implementation
+# -----------------------------------------------------------------------------
+# Paired   : B0_soft.yaml (same structure, label_mode=soft).
+#
+# Loader   : python/train/train_B0.py (Task C)
+# Consumer : python/train/train_B0.py
+# -----------------------------------------------------------------------------
+
+run_name: "B0_hard_v0"
+seed: 42
+deterministic: true
+
+# --- Model ---
+backbone: "roberta-base"           # HF hub id
+# HF revision pins: sha1 verified in data/processed/P1-1/goemotions_build_manifest.json
+# is for the dataset repo, not the model. For the model we leave null here; the
+# env_log manifest records the actual downloaded SHA at run time and the
+# reproducibility bar is "record what ran", matching Task D policy.
+hf_model_revision: null
+hf_tokenizer_revision: null
+num_labels: 28                     # GoEmotions full label set (fixed).
+freeze_backbone: true              # frozen backbone + linear head
+dropout: 0.1
+
+# --- Label ---
+label_mode: "hard"                 # hard = majority vote w/ index-ascending tie-break
+soft_label_method: null            # only used when label_mode == "soft"
+
+# --- Optimisation ---
+optimizer:
+  name: "adamw"
+  lr: 1.0e-3                       # frozen linear-probe standard (Kumar et al. 2022, ICLR)
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+scheduler:
+  name: "constant"                 # trainer does not instantiate any scheduler;
+                                   #   constant LR matches executed behaviour (see log).
+  warmup_ratio: 0.1                # retained (inactive) for future ablation
+  total_steps: null                # populated at runtime for audit logging only
+
+# --- Training loop ---
+epochs: 15                         # was 3 (insufficient); 15 + early stopping covers linear-probe convergence
+batch_size: 32
+gradient_accumulation_steps: 1
+max_length: 128
+mixed_precision: "bf16"            # RTX 30xx / A100+; fallback to "fp16" if unsupported
+max_grad_norm: 1.0
+log_every_n_steps: 50
+eval_every_n_steps: null           # null -> evaluate once per epoch
+
+# --- Data ---
+# Paths are relative to the project root (directory containing ``data/`` and
+# ``python/``). train_B0.py resolves them via ``--project-root`` CLI flag, which
+# defaults to the parent of ``python/``.
+data_paths:
+  train: "data/processed/P1-1/goemotions_train_hard.parquet"
+  valid: "data/processed/P1-1/goemotions_validation_hard.parquet"
+  test:  "data/processed/P1-1/goemotions_test_hard.parquet"
+
+# --- Output ---
+output_dir: "outputs/B0_hard_v0"
+save_top_k: 1
+early_stopping_patience: 3         # loosened for the longer 15-epoch horizon
+
+# --- Manifest / audit ---
+manifest:
+  require_gpu_guard: true
+  require_env_log: true
+  require_data_hash: true

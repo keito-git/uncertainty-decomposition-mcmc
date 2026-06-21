@@ -1,0 +1,83 @@
+# Proposed cSG-MCMC (hard label) - D8 implementation
+# -----------------------------------------------------------------------------
+# - num_cycles              : number of cosine cycles over the dataset.
+# - cycle_length            : steps per cycle. Must divide total budget
+#                             roughly; we use cycle_length * num_cycles
+#                             as the total training step count.
+# - exploitation_fraction   : fraction of each cycle dedicated to the
+#                             "sampling" phase (small LR, noise ON).
+# - samples_per_cycle       : how many head snapshots to save per non-
+#                             burn-in cycle.
+# - alpha_0                 : peak learning rate at the start of each cycle.
+# - temperature             : SGLD noise temperature used during the
+#                             exploitation (sampling) phase. Exploration
+#                             runs at temperature=0 (plain SGD) per
+#                             Zhang et al. 2020 Alg.1. The orthodox
+#                             Bayesian value 1.0 avoids the "cold
+#                             posterior" controversy (Wenzel 2020).
+# - posterior_scale         : scales the minibatch gradient up to the
+#                             full-posterior gradient. MUST equal the
+#                             training-set size N for correct posterior
+#                             targeting. Accepted values:
+#                               "auto" (= N, recommended)
+#                               explicit numeric (use N, e.g. 43410).
+# - prior_weight_decay      : L2 prior over head weights.
+# - burn_in_cycles          : number of initial cycles from which no
+#                             samples are collected.
+#
+# Total samples collected = (num_cycles - burn_in_cycles) * samples_per_cycle.
+#
+# Loader   : python/train/train_proposed.py (Task C / D8)
+# -----------------------------------------------------------------------------
+
+run_name: "proposed_hard_v0"
+seed: 42
+deterministic: true
+
+# --- Model ---
+backbone: "roberta-base"
+hf_model_revision: null
+hf_tokenizer_revision: null
+num_labels: 28
+freeze_backbone: true
+dropout: 0.0
+
+# --- Label ---
+label_mode: "hard"
+soft_label_method: null
+
+# --- cSG-MCMC hyperparameters ---
+mcmc:
+  num_cycles: 4
+  cycle_length: 1000               # tuned with B0 total-step budget
+  exploitation_fraction: 0.25
+  samples_per_cycle: 5
+  alpha_0: 5.0e-4                  # initial LR per cycle
+  temperature: 1.0                 # Langevin noise (sampling phase); 1.0 = Bayesian orthodox
+  posterior_scale: "auto"          # "auto" -> N = train size (review-robust)
+  prior_weight_decay: 1.0e-4       # L2 prior on head
+  burn_in_cycles: 1                # discard first cycle's samples
+
+# --- Training loop (shared surface with B0/B1/B2) ---
+batch_size: 32
+max_length: 128
+mixed_precision: "bf16"
+max_grad_norm: 5.0                 # mild clip; MCMC relies on noise
+log_every_n_steps: 50
+num_workers: 0
+
+# --- Data ---
+data_paths:
+  train: "data/processed/P1-1/goemotions_train_hard.parquet"
+  valid: "data/processed/P1-1/goemotions_validation_hard.parquet"
+  test:  "data/processed/P1-1/goemotions_test_hard.parquet"
+
+# --- Output ---
+output_dir: "outputs/proposed_hard_v0"
+save_top_k: 1
+
+# --- Manifest / audit ---
+manifest:
+  require_gpu_guard: true
+  require_env_log: true
+  require_data_hash: true

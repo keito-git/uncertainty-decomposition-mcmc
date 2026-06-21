@@ -1,0 +1,39 @@
+# C4 Active Learning configuration (proposed cSG-MCMC, BALD).
+#
+# Matches the paper plan:
+# - initial labelled set: 5% of the 43,410 GoEmotions train pool (~2,170).
+# - acquire_batch: 500 per round.
+# - max_iterations: 20 (final labelled size ~12,170, ~28% of pool).
+# - acquisition: BALD on cSG-MCMC posterior samples.
+# - baselines: see c4_active_learning_entropy.yaml / c4_active_learning_random.yaml.
+#
+# Feature cache layout (produced by a separate feature extraction pass
+# that is NOT part of this config, since it is a one-shot RoBERTa
+# forward over the whole training pool):
+#   train_features.npy : (N_train, 768) float32
+#   train_labels.npy   : (N_train,)     int64
+#   val_features.npy   : (N_val, 768)   float32
+#   val_labels.npy     : (N_val,)       int64
+
+seed: 42
+initial_frac: 0.05
+acquire_batch: 500
+max_iterations: 20
+
+acquisition: "bald"        # "bald" | "entropy" | "random"
+n_mcmc_samples: 10         # number of SGLD samples per AL iteration
+sgld_steps_per_iter: 200   # SGLD updates between samples
+ridge_lambda: 1.0e-2       # used by the entropy / random baseline heads
+
+num_classes: 28
+feature_dim: 768           # RoBERTa-base hidden size
+
+# Dry-run synthetic-experiment parameters (used only when --dry-run).
+dry_run_n: 200
+
+# Cache paths (resolved by the caller; placeholders below).
+feature_cache:
+  train_features: "data/processed/P1-1/features/train_features.npy"
+  train_labels:   "data/processed/P1-1/features/train_labels.npy"
+  val_features:   "data/processed/P1-1/features/val_features.npy"
+  val_labels:     "data/processed/P1-1/features/val_labels.npy"

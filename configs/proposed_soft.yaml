@@ -1,0 +1,47 @@
+# Proposed cSG-MCMC (soft label) - D8 implementation
+# -----------------------------------------------------------------------------
+
+run_name: "proposed_soft_v0"
+seed: 42
+deterministic: true
+
+backbone: "roberta-base"
+hf_model_revision: null
+hf_tokenizer_revision: null
+num_labels: 28
+freeze_backbone: true
+dropout: 0.0
+
+label_mode: "soft"
+soft_label_method: "annotator_mean"
+
+mcmc:
+  num_cycles: 4
+  cycle_length: 1000
+  exploitation_fraction: 0.25
+  samples_per_cycle: 5
+  alpha_0: 5.0e-4
+  temperature: 1.0                 # Langevin noise in sampling phase
+  posterior_scale: "auto"          # = N (train size); review-robust
+  prior_weight_decay: 1.0e-4
+  burn_in_cycles: 1
+
+batch_size: 32
+max_length: 128
+mixed_precision: "bf16"
+max_grad_norm: 5.0
+log_every_n_steps: 50
+num_workers: 0
+
+data_paths:
+  train: "data/processed/P1-1/goemotions_train_soft.parquet"
+  valid: "data/processed/P1-1/goemotions_validation_soft.parquet"
+  test:  "data/processed/P1-1/goemotions_test_soft.parquet"
+
+output_dir: "outputs/proposed_soft_v0"
+save_top_k: 1
+
+manifest:
+  require_gpu_guard: true
+  require_env_log: true
+  require_data_hash: true

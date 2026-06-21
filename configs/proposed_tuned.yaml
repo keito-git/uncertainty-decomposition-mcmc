@@ -1,0 +1,101 @@
+# Proposed cSG-MCMC (hard label) - TUNED variant for C3 audit
+# -----------------------------------------------------------------------------
+# Motivation
+# ----------
+# audit (seed=42, alpha_0=5e-4, num_cycles=4, cycle_length=1000):
+#   - eval_loss 17.89 vs B0 baseline 2.12  -> head never converged.
+#   - accuracy 0.345 vs B0 0.389            -> head undertrained.
+#   - mean_epistemic_share 0.764            -> large between-sample
+#     disagreement, but the samples are not necessarily a posterior
+#     draw: chain has not mixed around a convergent mode.
+#
+# Tuning axes (rationale per axis):
+#   - num_cycles 4 -> 8            : more cycles let burn_in cover
+#                                    the head warm-up without losing
+#                                    total sample budget.
+#   - cycle_length 1000 -> 2500    : each cycle gets ~1875 exploration
+#                                    steps (LR decreasing) + ~625
+#                                    sampling steps (LR minimum, noise
+#                                    on). Total budget = 8 * 2500
+#                                    = 20000 training steps, matching
+#                                    B0/B1/B2 (20355).
+#   - alpha_0 5e-4 -> 1e-4         : smaller peak LR keeps SGLD noise
+#                                    + gradient in a regime where the
+#                                    chain stays near the mode instead
+#                                    of wandering. Sampling-phase
+#                                    injection std ~ sqrt(2 * eta * T)
+#                                    / sqrt(N), so the noise scale
+#                                    shrinks too.
+#   - burn_in_cycles 1 -> 2        : discard the first two cycles
+#                                    (5000 steps) to give the head
+#                                    enough exploration before we
+#                                    trust the samples.
+#   - samples_per_cycle 5 kept     : 5 samples/cycle * 6 post-burn-in
+#                                    cycles = 30 samples (vs 15 in
+#                                    audit) -> lower MC variance in
+#                                    aleatoric estimate.
+#
+# Orthogonality from other hyperparameters: temperature, posterior_scale,
+# prior_weight_decay, batch_size, max_length, mixed_precision held
+# identical to proposed.yaml to keep the comparison clean (only the
+# 4 knobs above change).
+#
+# Paired: proposed_tuned_soft.yaml and proposed_tuned_seed{43,44}[_soft].yaml.
+# -----------------------------------------------------------------------------
+
+run_name: "proposed_tuned_hard_seed42"
+seed: 42
+deterministic: true
+
+# --- Model ---
+backbone: "roberta-base"
+hf_model_revision: null
+hf_tokenizer_revision: null
+num_labels: 28
+freeze_backbone: true
+dropout: 0.0
+
+# --- Label ---
+label_mode: "hard"
+soft_label_method: null
+
+# --- cSG-MCMC hyperparameters (TUNED) ---
+mcmc:
+  num_cycles: 8
+  cycle_length: 2500
+  # NOTE: `exploitation_fraction` corresponds to the symbol xi
+  # (sampling-phase fraction) in the paper. Identity:
+  # exploitation_fraction = xi (the final fraction of each cycle
+  # spent in the SGLD sampling phase). The exploration-phase
+  # fraction is therefore (1 - exploitation_fraction).
+  exploitation_fraction: 0.25
+  samples_per_cycle: 5
+  alpha_0: 1.0e-4
+  temperature: 1.0
+  posterior_scale: "auto"
+  prior_weight_decay: 1.0e-4
+  burn_in_cycles: 2
+
+# --- Training loop ---
+batch_size: 32
+max_length: 128
+mixed_precision: "bf16"
+max_grad_norm: 5.0
+log_every_n_steps: 50
+num_workers: 0
+
+# --- Data ---
+data_paths:
+  train: "data/processed/P1-1/goemotions_train_hard.parquet"
+  valid: "data/processed/P1-1/goemotions_validation_hard.parquet"
+  test:  "data/processed/P1-1/goemotions_test_hard.parquet"
+
+# --- Output ---
+output_dir: "outputs/proposed_tuned_hard_seed42"
+save_top_k: 1
+
+# --- Manifest / audit ---
+manifest:
+  require_gpu_guard: true
+  require_env_log: true
+  require_data_hash: true

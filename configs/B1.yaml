@@ -1,0 +1,69 @@
+# B1 MC-Dropout (hard label) - D3/D5 implementation
+# -----------------------------------------------------------------------------
+# - mc_dropout_p     : dropout probability BEFORE the linear classifier.
+# - mc_samples       : number of stochastic forward passes at eval time.
+#                      Training still uses a single pass per step.
+# - Eval loss (reported to train_log.jsonl) is computed with dropout OFF
+#   so epoch-to-epoch progress is comparable; metrics.accuracy/ECE/Brier
+#   are computed on the MC-averaged predictive distribution.
+#
+# Loader   : python/train/train_B1.py (Task C / D5)
+# -----------------------------------------------------------------------------
+
+run_name: "B1_hard_v0"
+seed: 42
+deterministic: true
+
+# --- Model ---
+backbone: "roberta-base"
+hf_model_revision: null
+hf_tokenizer_revision: null
+num_labels: 28
+freeze_backbone: true
+dropout: 0.1                       # kept for uniformity w/ B0 config surface
+mc_dropout_p: 0.1                  # dropout mass activated at MC eval time
+mc_samples: 20                     # T: number of stochastic forward passes
+
+# --- Label ---
+label_mode: "hard"
+soft_label_method: null
+
+# --- Optimisation ---
+optimizer:
+  name: "adamw"
+  lr: 1.0e-3
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+scheduler:
+  name: "constant"
+  warmup_ratio: 0.1
+  total_steps: null
+
+# --- Training loop ---
+epochs: 15
+batch_size: 32
+gradient_accumulation_steps: 1
+max_length: 128
+mixed_precision: "bf16"
+max_grad_norm: 1.0
+log_every_n_steps: 50
+eval_every_n_steps: null
+
+# --- Data ---
+data_paths:
+  train: "data/processed/P1-1/goemotions_train_hard.parquet"
+  valid: "data/processed/P1-1/goemotions_validation_hard.parquet"
+  test:  "data/processed/P1-1/goemotions_test_hard.parquet"
+
+# --- Output ---
+output_dir: "outputs/B1_hard_v0"
+save_top_k: 1
+early_stopping_patience: 3
+
+# --- Manifest / audit ---
+manifest:
+  require_gpu_guard: true
+  require_env_log: true
+  require_data_hash: true

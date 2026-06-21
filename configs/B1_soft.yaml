@@ -1,0 +1,68 @@
+# B1 MC-Dropout (soft label) - D5 implementation
+# -----------------------------------------------------------------------------
+# Paired   : B1.yaml (hard variant).
+#
+# Soft-label semantics match B0_soft.yaml:
+#   loss = -(q * log_softmax(logits)).sum(-1).mean()
+# label_smoothing must remain 0 with soft targets.
+# -----------------------------------------------------------------------------
+
+run_name: "B1_soft_v0"
+seed: 42
+deterministic: true
+
+# --- Model ---
+backbone: "roberta-base"
+hf_model_revision: null
+hf_tokenizer_revision: null
+num_labels: 28
+freeze_backbone: true
+dropout: 0.1
+mc_dropout_p: 0.1
+mc_samples: 20
+
+# --- Label ---
+label_mode: "soft"
+soft_label_method: "set_level_avg"
+soft_label_loss: "soft_ce"
+label_smoothing: 0.0
+
+# --- Optimisation ---
+optimizer:
+  name: "adamw"
+  lr: 1.0e-3
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+scheduler:
+  name: "constant"
+  warmup_ratio: 0.1
+  total_steps: null
+
+# --- Training loop ---
+epochs: 15
+batch_size: 32
+gradient_accumulation_steps: 1
+max_length: 128
+mixed_precision: "bf16"
+max_grad_norm: 1.0
+log_every_n_steps: 50
+eval_every_n_steps: null
+
+# --- Data ---
+data_paths:
+  train: "data/processed/P1-1/goemotions_train_soft.parquet"
+  valid: "data/processed/P1-1/goemotions_validation_soft.parquet"
+  test:  "data/processed/P1-1/goemotions_test_soft.parquet"
+
+# --- Output ---
+output_dir: "outputs/B1_soft_v0"
+save_top_k: 1
+early_stopping_patience: 3
+
+# --- Manifest / audit ---
+manifest:
+  require_gpu_guard: true
+  require_env_log: true
+  require_data_hash: true
