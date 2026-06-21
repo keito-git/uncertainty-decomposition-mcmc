@@ -136,7 +136,7 @@ set_all_seeds`` directly.
 @article{inoshita2026uncertainty,
   title   = {Uncertainty Decomposition via Cyclical {SG-MCMC} and
              Soft-label Learning for Subjective {NLP}},
-  author  = {Inoshita, Keito and Zhou, Jianfeng},
+  author  = {Inoshita, Keito and Ueno, Takato},
   journal = {arXiv preprint arXiv:2605.24773},
   year    = {2026},
   url     = {https://arxiv.org/abs/2605.24773}
